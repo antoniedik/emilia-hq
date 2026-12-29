@@ -55,12 +55,14 @@ input[type=range]{width:100%;accent-color:#e8c87a;height:22px}
 #camStatus{font-size:11.5px;color:#c8c0ae;line-height:1.45;margin:7px 0 0}
 #exprClose{position:absolute;top:9px;right:9px;padding:3px 10px}
 @media(max-width:760px){
- #expr{top:auto;left:8px;right:8px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 92px);width:auto;max-height:43dvh}
- body.expr-open #info{display:none}
+ #expr{top:auto;left:8px;right:8px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 86px);width:auto;max-height:36dvh;padding:11px 13px}
+ #expr .sub{display:none}#expr h3{margin:10px 0 5px}.ctl{margin:4px 0}
+ body.expr-open #info,body.expr-open #feed,body.expr-open #hint{display:none}
 }
+body.expr-open #info,body.expr-open #feed,body.expr-open #hint{display:none}
 #l2dWrap{position:fixed;inset:0;z-index:4;display:none;background:radial-gradient(ellipse at 50% 35%,#2a2140 0%,#141126 55%,#0a0e1a 100%)}
 #l2dWrap.open{display:block}
-#l2d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#l2d{position:absolute;left:0;top:0;display:block;touch-action:none}
 #l2dHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);margin:0;font-size:11.5px;color:#c8c0ae;background:rgba(11,15,29,.65);padding:6px 13px;border-radius:999px;pointer-events:none;white-space:nowrap}
 @media(max-width:760px){#l2dHint{display:none}}
 @media(prefers-reduced-motion:reduce){.dot,#loader img{animation:none}}
@@ -102,25 +104,35 @@ async function init(){if(player)return player;if(loading)return loading;
   const ids=['back_hair','twintail_l','twintail_r','body','face','eye_l','eye_r','mouth','front_hair'];
   const imgs={};await Promise.all(ids.map(id=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{imgs[id]=im;res()};im.onerror=rej;im.src='live2d/parts/'+id+'.png'})));
   player=window.StudioRuntime.createPlayer(cv(),rig,imgs,{force2d:new URLSearchParams(location.search).has('2d')});
+  Object.assign(player.controller.settings,{breathRate:.75,blinkInterval:3.9,damping:.88,hairSpring:.82,eyeJelly:.75,clothSway:.9});
   player.setExpression('normal');
   const c=cv();
-  c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();pointer={x:((e.clientX-r.left)/r.width)*2-1,y:((e.clientY-r.top)/r.height)*2-1};if(player)player.controller.pointer=pointer});
-  c.addEventListener('pointerleave',()=>{if(player)player.controller.pointer=null});
+  addEventListener('pointermove',e=>{if(!wrap().classList.contains('open'))return;
+   pointer={x:(e.clientX/innerWidth)*2-1,y:(e.clientY/innerHeight)*2-1};
+   if(player)player.controller.pointer=pointer});
+  document.addEventListener('mouseleave',()=>{if(player)player.controller.pointer=null});
   c.addEventListener('click',()=>{if(player)player.motion('jump')});
   return player})();return loading}
-function resize(){const c=cv(),dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr}
+function resize(){const c=cv(),dpr=Math.min(devicePixelRatio||1,2),panel=document.getElementById('expr');
+ let w=innerWidth,h=innerHeight;
+ if(innerWidth>760){w=Math.max(320,innerWidth-(panel.classList.contains('open')?panel.offsetWidth+28:0))}
+ else{h=Math.max(240,innerHeight-64-(panel.classList.contains('open')?panel.offsetHeight+104:96))}
+ c.style.width=w+'px';c.style.height=h+'px';c.style.top=(innerWidth<760?64:0)+'px';c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
 function loop(t){if(!player)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;
- player.frame(dt,innerWidth<760?.62:.78,'half');raf=requestAnimationFrame(loop)}
+ player.frame(dt,innerWidth<760?.96:.88,'full');raf=requestAnimationFrame(loop)}
 async function open(){const l=document.getElementById('loader');if(l)l.style.display='none';wrap().classList.add('open');resize();await init();resize();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
 function close(){wrap().classList.remove('open');cancelAnimationFrame(raf)}
 const MAP={netral:'normal',senyum:'happy',gemas:'pout',kaget:'surprised',ngantuk:'sleepy',fokus:'smug'};
-return{open,close,preset:id=>{if(player&&MAP[id])player.setExpression(MAP[id])},
+return{open,close,resize,preset:id=>{if(player&&MAP[id])player.setExpression(MAP[id])},
+ setParam:(id,v)=>{if(player)player.controller.setBase(id,v)},
+ setBlink:on=>{if(player)player.controller.toggles.blink=on},
  wave:()=>{if(player){player.motion('cheer');player.setExpression('normal')}},
  speech:v=>{if(player)player.setSpeech(v)}}})();
 if(new URLSearchParams(location.search).has('expr'))setTimeout(()=>{window.EmiliaL2D.open();
  document.getElementById('expr').classList.add('open');document.body.classList.add('expr-open');
+ requestAnimationFrame(()=>window.EmiliaL2D.resize());
  window.EmiliaL2D.preset(new URLSearchParams(location.search).get('expr'))},700);
-addEventListener('resize',()=>{const c=document.getElementById('l2d');if(c&&document.getElementById('l2dWrap').classList.contains('open')){const dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr}});
+addEventListener('resize',()=>{if(document.getElementById('l2dWrap').classList.contains('open'))window.EmiliaL2D.resize()});
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -439,11 +451,18 @@ SLIDERS.forEach(([key,label,min,max])=>{
  row.innerHTML=`<span>${label}</span><input type="range" min="${min}" max="${max}" step="0.01" value="${expr[key]}" aria-label="${label}"><output></output>`;
  const input=row.querySelector('input'),out=row.querySelector('output');
  sliderEls[key]={input,out};
- input.addEventListener('input',()=>{exprTarget[key]=parseFloat(input.value);syncOut(key)});
+ input.addEventListener('input',()=>{exprTarget[key]=parseFloat(input.value);pushL2D({[key]:exprTarget[key]});syncOut(key)});
  slidersBox.appendChild(row);syncOut(key);
 });
 function syncOut(key){const{input,out}=sliderEls[key];out.textContent=Math.round(parseFloat(input.value)*100)}
-function setExpr(patch){Object.assign(exprTarget,patch);
+const L2D_PARAM={eye:['ParamEyeLOpen','ParamEyeROpen'],lookX:['ParamEyeBallX'],lookY:['ParamEyeBallY'],
+ brow:['ParamBrowY'],smile:['ParamMouthForm'],mouthOpen:['ParamMouthOpenY'],pucker:['ParamMouthFunnel'],
+ tilt:['ParamAngleZ'],turn:['ParamAngleX'],blush:['ParamCheek']};
+function pushL2D(patch){for(const k in patch){const ids=L2D_PARAM[k];if(!ids)continue;
+ let v=patch[k];if(k==='tilt')v*=-14;if(k==='turn')v*=18;if(k==='eye')v=Math.min(1,v);
+ if(k==='smile')v=v*1.4-.35;
+ ids.forEach(id=>window.EmiliaL2D.setParam(id,v))}}
+function setExpr(patch){Object.assign(exprTarget,patch);pushL2D(patch);
  for(const k in patch){if(sliderEls[k]){sliderEls[k].input.value=patch[k];syncOut(k)}}}
 const PRESETS={
  netral:{eye:1,lookX:0,lookY:0,brow:0,smile:.45,mouthOpen:0,pucker:0,tilt:0,turn:0,blush:.4},
@@ -464,7 +483,7 @@ function swatches(el,items,apply){items.forEach(([name,color],i)=>{
  el.appendChild(b)})}
 swatches(document.getElementById('outfitSw'),OUTFITS,c=>emilia.userData.topMat.color.set(c));
 swatches(document.getElementById('hairSw'),HAIRS,c=>emilia.userData.hairMat.color.set(c));
-document.getElementById('blinkBtn').onclick=e=>{blinkAuto=!blinkAuto;e.target.classList.toggle('on',blinkAuto)};
+document.getElementById('blinkBtn').onclick=e=>{blinkAuto=!blinkAuto;e.target.classList.toggle('on',blinkAuto);window.EmiliaL2D.setBlink(blinkAuto)};
 document.getElementById('waveBtn').onclick=()=>{waveT=2.2;setExpr(PRESETS.senyum);window.EmiliaL2D.wave()};
 const exprPanel=document.getElementById('expr'),exprBtn=document.getElementById('exprBtn');
 function setExprMode(open){exprMode=open;if(open)window.EmiliaL2D.open();else window.EmiliaL2D.close();exprPanel.classList.toggle('open',open);
@@ -483,8 +502,8 @@ function setExprMode(open){exprMode=open;if(open)window.EmiliaL2D.open();else wi
   if(exprPrevPos)emilia.position.copy(exprPrevPos);
   if(emilia.userData.label)emilia.userData.label.visible=true;
   setCam('home')}}
-exprBtn.onclick=()=>setExprMode(!exprMode);
-document.getElementById('exprClose').onclick=()=>setExprMode(false);
+exprBtn.onclick=()=>{setExprMode(!exprMode);requestAnimationFrame(()=>window.EmiliaL2D.resize())};
+document.getElementById('exprClose').onclick=()=>{setExprMode(false);requestAnimationFrame(()=>window.EmiliaL2D.resize())};
 
 // Kamera tracking wajah (MediaPipe FaceLandmarker, 100% lokal)
 let camStream=null,landmarker=null,camRunning=false,lastVideoTime=-1;
