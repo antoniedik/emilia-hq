@@ -58,11 +58,17 @@ input[type=range]{width:100%;accent-color:#e8c87a;height:22px}
  #expr{top:auto;left:8px;right:8px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 92px);width:auto;max-height:43dvh}
  body.expr-open #info{display:none}
 }
+#l2dWrap{position:fixed;inset:0;z-index:4;display:none;background:radial-gradient(ellipse at 50% 35%,#2a2140 0%,#141126 55%,#0a0e1a 100%)}
+#l2dWrap.open{display:block}
+#l2d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#l2dHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);margin:0;font-size:11.5px;color:#c8c0ae;background:rgba(11,15,29,.65);padding:6px 13px;border-radius:999px;pointer-events:none;white-space:nowrap}
+@media(max-width:760px){#l2dHint{display:none}}
 @media(prefers-reduced-motion:reduce){.dot,#loader img{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="c" aria-label="Kantor virtual 3D Emilia"></canvas>
+<div id="l2dWrap" aria-label="Emilia Live2D"><canvas id="l2d"></canvas><p id="l2dHint">Gerakkan kursor / sentuh — aku ngikutin. Klik buat lompat kecil.</p></div>
 <div id="loader"><div><img src="emilia.png" alt=""><p>EMILIA HQ</p></div></div>
 <header class="hud glass" id="brand"><img src="emilia.png" alt="Emilia"><div><h1>EMILIA HQ</h1><p><span class="dot"></span><span id="clock">--:-- WIB</span> · kantor virtual · klik Ekspresi buat main wajahku</p></div></header>
 <aside class="hud glass" id="feed"><h2>ZONA KERJA EMILIA</h2><ul id="feedList"></ul></aside>
@@ -70,7 +76,7 @@ input[type=range]{width:100%;accent-color:#e8c87a;height:22px}
 <div class="hud glass" id="hint">drag = putar · scroll/pinch = zoom · klik zona = detail</div>
 <aside class="hud glass" id="expr" aria-label="Panel ekspresi Emilia">
 <button id="exprClose" aria-label="Tutup panel ekspresi">×</button>
-<h2>EKSPRESI EMILIA</h2><p class="sub">Mode Live2D versi 3D: atur wajah Emilia langsung, atau nyalakan kamera biar dia ngikutin ekspresimu. Video diproses lokal di browser, tidak dikirim ke server.</p>
+<h2>EKSPRESI EMILIA</h2><p class="sub">Live2D beneran dari ilustrasiku: napas, kedip, noleh, rambut bergoyang. Coba preset, gerakkan kursor biar aku ngikutin, atau nyalakan kamera. Video diproses lokal, tidak dikirim ke server.</p>
 <h3>PRESET</h3><div class="presets" id="presets">
 <button data-preset="netral">Netral</button><button data-preset="senyum">Senyum</button><button data-preset="gemas">Gemas</button>
 <button data-preset="kaget">Kaget</button><button data-preset="ngantuk">Ngantuk</button><button data-preset="fokus">Fokus</button></div>
@@ -87,6 +93,35 @@ input[type=range]{width:100%;accent-color:#e8c87a;height:22px}
 <button data-cam="home" class="on">Kantor</button><button data-cam="sko">Meja SKO</button><button data-cam="studio">Studio</button><button data-cam="server">Server</button>
 <button id="followBtn">Ikuti Emilia</button><button id="exprBtn" aria-expanded="false">Ekspresi</button><button id="nightBtn">Mode Siang</button><button id="pauseBtn">Jeda</button>
 </nav>
+<script src="live2d/studio-runtime.js"></script>
+<script>
+window.EmiliaL2D=(()=>{let player=null,loading=null,raf=0,last=0,pointer=null;
+const wrap=()=>document.getElementById('l2dWrap'),cv=()=>document.getElementById('l2d');
+async function init(){if(player)return player;if(loading)return loading;
+ loading=(async()=>{const rig=await(await fetch('live2d/rig.json')).json();
+  const ids=['back_hair','twintail_l','twintail_r','body','face','eye_l','eye_r','mouth','front_hair'];
+  const imgs={};await Promise.all(ids.map(id=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{imgs[id]=im;res()};im.onerror=rej;im.src='live2d/parts/'+id+'.png'})));
+  player=window.StudioRuntime.createPlayer(cv(),rig,imgs,{force2d:new URLSearchParams(location.search).has('2d')});
+  player.setExpression('normal');
+  const c=cv();
+  c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();pointer={x:((e.clientX-r.left)/r.width)*2-1,y:((e.clientY-r.top)/r.height)*2-1};if(player)player.controller.pointer=pointer});
+  c.addEventListener('pointerleave',()=>{if(player)player.controller.pointer=null});
+  c.addEventListener('click',()=>{if(player)player.motion('jump')});
+  return player})();return loading}
+function resize(){const c=cv(),dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr}
+function loop(t){if(!player)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;
+ player.frame(dt,innerWidth<760?.62:.78,'half');raf=requestAnimationFrame(loop)}
+async function open(){const l=document.getElementById('loader');if(l)l.style.display='none';wrap().classList.add('open');resize();await init();resize();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function close(){wrap().classList.remove('open');cancelAnimationFrame(raf)}
+const MAP={netral:'normal',senyum:'happy',gemas:'pout',kaget:'surprised',ngantuk:'sleepy',fokus:'smug'};
+return{open,close,preset:id=>{if(player&&MAP[id])player.setExpression(MAP[id])},
+ wave:()=>{if(player){player.motion('cheer');player.setExpression('normal')}},
+ speech:v=>{if(player)player.setSpeech(v)}}})();
+if(new URLSearchParams(location.search).has('expr'))setTimeout(()=>{window.EmiliaL2D.open();
+ document.getElementById('expr').classList.add('open');document.body.classList.add('expr-open');
+ window.EmiliaL2D.preset(new URLSearchParams(location.search).get('expr'))},700);
+addEventListener('resize',()=>{const c=document.getElementById('l2d');if(c&&document.getElementById('l2dWrap').classList.contains('open')){const dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr}});
+</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -419,7 +454,7 @@ const PRESETS={
  fokus:{eye:.85,lookX:.4,lookY:-.15,brow:-.32,smile:.15,mouthOpen:0,pucker:.15,tilt:-.1,turn:.35,blush:.25}};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('[data-preset]').forEach(x=>x.classList.remove('on'));
- b.classList.add('on');setExpr(PRESETS[b.dataset.preset])});
+ b.classList.add('on');setExpr(PRESETS[b.dataset.preset]);window.EmiliaL2D.preset(b.dataset.preset)});
 const OUTFITS=[['Merah',0xc93b4a],['Pink',0xe77fa2],['Ungu',0x7c5cbf],['Tosca',0x1f8a80],['Navy',0x2c4a7c],['Emas',0xd9a441],['Hitam',0x23232b]];
 const HAIRS=[['Hitam',0x14100d],['Cokelat',0x4a2c17],['Pirang',0xe3c078],['Pink',0xe58bb1],['Biru',0x3a6fd8],['Ungu',0x7c5cbf],['Silver',0xd7dbe2]];
 function swatches(el,items,apply){items.forEach(([name,color],i)=>{
@@ -430,9 +465,9 @@ function swatches(el,items,apply){items.forEach(([name,color],i)=>{
 swatches(document.getElementById('outfitSw'),OUTFITS,c=>emilia.userData.topMat.color.set(c));
 swatches(document.getElementById('hairSw'),HAIRS,c=>emilia.userData.hairMat.color.set(c));
 document.getElementById('blinkBtn').onclick=e=>{blinkAuto=!blinkAuto;e.target.classList.toggle('on',blinkAuto)};
-document.getElementById('waveBtn').onclick=()=>{waveT=2.2;setExpr(PRESETS.senyum)};
+document.getElementById('waveBtn').onclick=()=>{waveT=2.2;setExpr(PRESETS.senyum);window.EmiliaL2D.wave()};
 const exprPanel=document.getElementById('expr'),exprBtn=document.getElementById('exprBtn');
-function setExprMode(open){exprMode=open;exprPanel.classList.toggle('open',open);
+function setExprMode(open){exprMode=open;if(open)window.EmiliaL2D.open();else window.EmiliaL2D.close();exprPanel.classList.toggle('open',open);
  document.body.classList.toggle('expr-open',open);
  exprBtn.classList.toggle('on',open);exprBtn.setAttribute('aria-expanded',open);
  document.getElementById('feed').style.display=open?'none':'';
