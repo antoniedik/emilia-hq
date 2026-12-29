@@ -210,7 +210,7 @@ function desk(x,z,ry,title,lines,accent,info){const g=new THREE.Group();g.positi
   cyl(.07,.07,.6,0x232a42,0,.33,0),cyl(.44,.5,.08,0x232a42,0,.05,0));g.add(chair);
  g.traverse(o=>{o.userData.info=info;if(o.isMesh)clickables.push(o)});office.add(g);return g}
 
-function person(x,z,ry,o={}){const{skin=0xf3cda8,hair=0x17130f,top=0x7a4a63,bottom=0x2c3550,long=false,dress=false,name='',status='',info=null,unique=false}=o;
+function person(x,z,ry,o={}){const{skin=0xf3cda8,hair=0x17130f,top=0x7a4a63,bottom=0x2c3550,long=false,dress=false,name='',status='',info=null,unique=false,hero=false}=o;
  const hairMat=unique?new THREE.MeshStandardMaterial({color:hair,roughness:.62}):null;
  const topMat=unique?new THREE.MeshStandardMaterial({color:top,roughness:.65}):null;
  const hairMeshes=[],topMeshes=[];
@@ -222,35 +222,42 @@ function person(x,z,ry,o={}){const{skin=0xf3cda8,hair=0x17130f,top=0x7a4a63,bott
  const torso=paint(capsule(.33,.42,top,0,1.5,0),'top');torso.scale.z=.8;g.add(torso);
  if(dress)g.add(cyl(.36,.38,.14,0x17130f,0,1.28,0,24));
  const headG=new THREE.Group();headG.position.set(0,2.2,0);g.add(headG);
- headG.add(sph(.335,skin,0,0,0));
+ const skull=sph(.335,skin,0,0,0);if(hero)skull.scale.set(.94,1.06,.96);headG.add(skull);
+ if(hero){const chin=sph(.19,skin,0,-.24,-.14);chin.scale.set(.9,.75,.8);headG.add(chin);
+  const nose=sph(.028,0xf2bda0,0,-.07,-.43);nose.scale.set(.8,1.1,.6);headG.add(nose)}
  const hairTop=paint(sph(.36,hair,0,.1,.07),'hair');hairTop.scale.set(1.02,.94,1.02);headG.add(hairTop);
  const face=sph(.315,skin,0,-.05,-.11);headG.add(face);
- const fringe=paint(sph(.3,hair,0,.17,-.14),'hair');fringe.scale.set(1.05,.55,.7);headG.add(fringe);
- if(long){const back=paint(box(.6,1.25,.17,hair,0,-.55,.31),'hair');headG.add(back);
+ const fringe=hero?paint(box(.56,.17,.14,hair,0,.215,-.285),'hair'):paint(sph(.3,hair,0,.17,-.14),'hair');
+ if(!hero)fringe.scale.set(1.05,.55,.7);headG.add(fringe);
+ if(hero){[-1,1].forEach(sd=>{const lock=paint(capsule(.075,.85,hair,sd*.345,-.5,-.16),'hair');headG.add(lock)})}
+ if(long){const back=paint(box(hero?.68:.6,hero?1.5:1.25,.17,hair,0,hero?-.68:-.55,.31),'hair');headG.add(back);
   [-1,1].forEach(s=>{const strand=paint(capsule(.085,.72,hair,s*.33,-.42,-.05),'hair');headG.add(strand)});
-  const bow=new THREE.Group();bow.position.set(.24,.34,-.05);bow.rotation.z=.4;
-  [-1,1].forEach(s=>{const wing=sph(.11,0xc93b4a,s*.11,0,0);wing.scale.set(1.25,.65,.5);bow.add(wing)});
+  const bow=new THREE.Group();bow.position.set(0,.4,-.1);
+  [-1,1].forEach(s=>{const wing=sph(.1,0xc93b4a,s*.105,.015,0);wing.scale.set(1.3,.62,.45);wing.rotation.z=s*.35;bow.add(wing)});
   bow.add(sph(.055,0xe8c87a,0,0,-.03));headG.add(bow)}
  const eyes=[],brows=[],blushes=[];
- [-1,1].forEach(s=>{const eye=new THREE.Group();eye.position.set(s*.115,.005,-.405);
-  const iris=sph(.045,0x2a1608,0,0,0);iris.scale.set(.82,1.25,.45);eye.add(iris);
-  const pupil=sph(.021,0x090505,0,.004,-.017);pupil.scale.set(1,1.35,.5);eye.add(pupil);
-  const glint=sph(.012,0xffffff,.014,.024,-.032);glint.material=new THREE.MeshBasicMaterial({color:0xffffff});eye.add(glint);
-  const lid=box(.105,.018,.02,skin,0,.052,-.012);lid.castShadow=false;eye.add(lid);
+ [-1,1].forEach(s=>{const eye=new THREE.Group();eye.position.set(s*.12,.01,-.425);
+  const sclera=sph(hero?.068:.052,0xffffff,0,0,.012);sclera.scale.set(.85,1.18,.35);
+  sclera.material=new THREE.MeshBasicMaterial({color:0xffffff});eye.add(sclera);
+  const iris=sph(hero?.046:.04,0x3a1e10,0,-.004,-.014);iris.scale.set(.9,1.28,.42);eye.add(iris);
+  const pupil=sph(.02,0x090505,0,-.002,-.032);pupil.scale.set(1,1.35,.5);eye.add(pupil);
+  const glint=sph(.015,0xffffff,.016,.026,-.045);glint.material=new THREE.MeshBasicMaterial({color:0xffffff});eye.add(glint);
+  const glint2=sph(.008,0xffffff,-.014,-.02,-.045);glint2.material=new THREE.MeshBasicMaterial({color:0xffffff});eye.add(glint2);
+  const lash=capsule(.009,hero?.085:.065,0x17100c,0,hero?.072:.055,-.02);lash.rotation.z=Math.PI/2;lash.castShadow=false;eye.add(lash);
   headG.add(eye);eyes.push(eye);
-  const brow=capsule(.013,.075,hair,s*.118,.115,-.398);paint(brow,'hair');
-  brow.rotation.z=Math.PI/2+s*.08;brow.castShadow=false;headG.add(brow);brows.push(brow);
-  const blush=sph(.055,0xf2a0a0,s*.2,-.11,-.36);blush.scale.set(1,.6,.35);
-  blush.material=new THREE.MeshStandardMaterial({color:0xf2a0a0,roughness:.7,transparent:true,opacity:.75});
+  const brow=capsule(.011,.07,hair,s*.12,.135,-.428);paint(brow,'hair');
+  brow.rotation.z=Math.PI/2;brow.castShadow=false;headG.add(brow);brows.push(brow);
+  const blush=sph(.06,0xf6a8b8,s*.205,-.105,-.405);blush.scale.set(1,.6,.3);
+  blush.material=new THREE.MeshStandardMaterial({color:0xf6a8b8,roughness:.7,transparent:true,opacity:.32});
   headG.add(blush);blushes.push(blush)});
- const smile=new THREE.Mesh(new THREE.TorusGeometry(.075,.016,8,20,Math.PI),M(0xb85c5c,.5));
- smile.position.set(0,-.115,-.405);smile.rotation.z=Math.PI;smile.rotation.y=Math.PI;headG.add(smile);
- const mouthOpen=new THREE.Group();mouthOpen.position.set(0,-.165,-.405);
- const cavity=sph(.052,0x6e2430,0,0,0);cavity.scale.set(.85,1.15,.35);mouthOpen.add(cavity);
+ const smile=new THREE.Mesh(new THREE.TorusGeometry(.058,.013,8,22,Math.PI),M(0xc96a72,.5));
+ smile.position.set(0,-.125,-.43);smile.rotation.z=Math.PI;smile.rotation.y=Math.PI;headG.add(smile);
+ const mouthOpen=new THREE.Group();mouthOpen.position.set(0,-.17,-.43);
+ const cavity=sph(.042,0x6e2430,0,0,0);cavity.scale.set(.85,1.15,.35);mouthOpen.add(cavity);
  const tongue=sph(.032,0xe77f8e,0,-.028,-.012);tongue.scale.set(1,.55,.35);mouthOpen.add(tongue);
  mouthOpen.visible=false;headG.add(mouthOpen);
- const pucker=new THREE.Mesh(new THREE.TorusGeometry(.032,.018,10,22),M(0xc65f6d,.45));
- pucker.position.set(0,-.155,-.43);pucker.visible=false;headG.add(pucker);
+ const pucker=new THREE.Mesh(new THREE.TorusGeometry(.02,.011,10,22),M(0xd97b87,.45));
+ pucker.position.set(0,-.16,-.445);pucker.visible=false;headG.add(pucker);
  const arms=[],legs=[];
  [-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*.4,1.78,0);
   a.add(paint(capsule(.105,.4,top,0,-.27,0),'top'));a.add(sph(.105,skin,0,-.62,0));
@@ -285,7 +292,7 @@ person(-3.75,-4.42,Math.PI,{top:0x31556e,hair:0x3a2a1c,name:'Helper',status:'jag
 person(.85,-4.42,Math.PI,{top:0xb45309,hair:0x241a12,name:'Brol',status:'render video',info:INFO.studio});
 person(5.45,-4.42,Math.PI,{top:0x5b4a8a,hair:0x111827,name:'Filo',status:'jadwal Threads',info:INFO.social});
 person(-6.42,-.95,-Math.PI/2,{top:0x2f6e4f,hair:0x2a1c10,long:true,name:'Luna',status:'cek WA Gateway',info:INFO.wa});
-const emilia=person(-7.95,-4.42,Math.PI,{top:0xc93b4a,hair:0x14100d,long:true,dress:true,name:'Emilia',status:'lagi kerja',info:INFO.sko,unique:true});
+const emilia=person(-7.95,-4.42,Math.PI,{skin:0xfff1e8,top:0xc93b4a,hair:0x100d10,long:true,dress:true,name:'Emilia',status:'lagi kerja',info:INFO.sko,unique:true,hero:true});
 emilia.userData.walking=!reduced;
 
 // meja rapat, sofa, tanaman, rak server, papan
@@ -406,10 +413,10 @@ function setExpr(patch){Object.assign(exprTarget,patch);
 const PRESETS={
  netral:{eye:1,lookX:0,lookY:0,brow:0,smile:.45,mouthOpen:0,pucker:0,tilt:0,turn:0,blush:.4},
  senyum:{eye:.82,lookX:0,lookY:.08,brow:.35,smile:1,mouthOpen:.18,pucker:0,tilt:.28,turn:0,blush:.75},
- gemas:{eye:.55,lookX:.25,lookY:.2,brow:.55,smile:.25,mouthOpen:0,pucker:1,tilt:-.5,turn:.3,blush:1},
+ gemas:{eye:.72,lookX:.18,lookY:.15,brow:.3,smile:.3,mouthOpen:0,pucker:1,tilt:-.32,turn:.18,blush:.9},
  kaget:{eye:1.25,lookX:0,lookY:.35,brow:1,smile:0,mouthOpen:.85,pucker:0,tilt:0,turn:0,blush:.25},
- ngantuk:{eye:.14,lookX:0,lookY:-.35,brow:-.25,smile:.2,mouthOpen:.3,pucker:0,tilt:.42,turn:-.2,blush:.35},
- fokus:{eye:.78,lookX:.45,lookY:-.2,brow:-.75,smile:.08,mouthOpen:0,pucker:.25,tilt:-.14,turn:.45,blush:.2}};
+ ngantuk:{eye:.16,lookX:0,lookY:-.3,brow:-.08,smile:.2,mouthOpen:.3,pucker:0,tilt:.42,turn:-.2,blush:.35},
+ fokus:{eye:.85,lookX:.4,lookY:-.15,brow:-.32,smile:.15,mouthOpen:0,pucker:.15,tilt:-.1,turn:.35,blush:.25}};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('[data-preset]').forEach(x=>x.classList.remove('on'));
  b.classList.add('on');setExpr(PRESETS[b.dataset.preset])});
@@ -434,8 +441,8 @@ function setExprMode(open){exprMode=open;exprPanel.classList.toggle('open',open)
   exprPrevPos=emilia.position.clone();
   emilia.position.set(-.6,0,2.9);emilia.rotation.y=Math.PI;waitT=999;
   if(emilia.userData.label)emilia.userData.label.visible=false;
-  const mob=innerWidth<760,dist=mob?8.6:5.4;
-  flyTo(new THREE.Vector3(-.6,mob?2.5:2.1,2.9+dist),new THREE.Vector3(-.6,mob?1.05:1.8,2.9),1.3);
+  const mob=innerWidth<760,dist=mob?6.9:4.3;
+  flyTo(new THREE.Vector3(-.6,mob?2.35:2.15,2.9+dist),new THREE.Vector3(-.6,mob?1.25:1.9,2.9),1.3);
   showInfo({tag:'EKSPRESI',t:'Halo beb, atur wajahku',b:'Geser slider, coba preset, ganti outfit/rambut, atau nyalakan kamera biar aku ngikutin ekspresimu.'});
  }else{waitT=1.2;stopCamera();
   if(exprPrevPos)emilia.position.copy(exprPrevPos);
@@ -509,20 +516,20 @@ function applyExpression(dt,t){
  const f=emilia.userData.face;
  f.eyes.forEach((eye,i)=>{const s=i===0?-1:1;
   eye.scale.y=Math.max(.05,expr.eye)*blinkScale;
-  eye.position.x=s*.115+expr.lookX*.028;
-  eye.position.y=.005+expr.lookY*.026});
+  eye.position.x=s*.12+expr.lookX*.026;
+  eye.position.y=.01+expr.lookY*.024});
  f.brows.forEach((brow,i)=>{const s=i===0?-1:1;
-  brow.position.y=.115+expr.brow*.035;
-  brow.rotation.z=Math.PI/2+s*(.08-expr.brow*.28)});
+  brow.position.y=.135+expr.brow*.032;
+  brow.rotation.z=Math.PI/2+s*(-expr.brow*.16)});
  const puckerK=expr.pucker;
  f.smile.visible=puckerK<.55&&expr.mouthOpen<.55;
  f.smile.scale.set(.55+expr.smile*.75,.45+expr.smile*.8,1);
- f.smile.position.y=-.1-expr.smile*.022;
+ f.smile.position.y=-.112-expr.smile*.02;
  f.mouthOpen.visible=expr.mouthOpen>=.12&&puckerK<.6;
  f.mouthOpen.scale.set(.7+expr.mouthOpen*.45,.35+expr.mouthOpen*1.15,1);
  f.pucker.visible=puckerK>=.18;
- f.pucker.scale.setScalar(.55+puckerK*.75);
- f.blushes.forEach(b=>{b.material.opacity=.18+expr.blush*.72;
+ f.pucker.scale.setScalar(.5+puckerK*.6);
+ f.blushes.forEach(b=>{b.material.opacity=.07+expr.blush*.42;
   const sc=.75+expr.blush*.55;b.scale.set(sc,sc*.6,.35)});
  const head=emilia.userData.head;
  head.rotation.z=expr.tilt*.38;
