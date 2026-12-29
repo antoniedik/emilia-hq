@@ -38,19 +38,54 @@ button:focus-visible{outline:2px solid #9fd8ff;outline-offset:2px}
  #info p{font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  #bar{bottom:max(10px,env(safe-area-inset-bottom));gap:6px}button{padding:8px 12px;font-size:12px}
 }
+#expr{top:14px;right:14px;width:288px;max-height:calc(100dvh - 96px);overflow:auto;padding:14px 16px;display:none;scrollbar-width:thin}
+#expr.open{display:block}
+#expr h2{font-size:12px;letter-spacing:.18em;margin:0;color:#e8c87a}
+#expr .sub{font-size:11.5px;color:#c8c0ae;margin:5px 0 11px;line-height:1.45}
+#expr h3{font-size:11px;letter-spacing:.14em;color:#9fd8ff;margin:14px 0 7px}
+.presets,.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{padding:6px 11px;font-size:12px}
+.ctl{display:grid;grid-template-columns:92px 1fr 30px;align-items:center;gap:8px;font-size:12px;margin:7px 0;color:#eee8da}
+.ctl output{text-align:right;color:#e8c87a;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#e8c87a;height:22px}
+.sw{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.35)}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px #e8c87a}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#camVideo{width:100%;border-radius:12px;display:none;margin-top:8px;transform:scaleX(-1);background:#000}
+#camStatus{font-size:11.5px;color:#c8c0ae;line-height:1.45;margin:7px 0 0}
+#exprClose{position:absolute;top:9px;right:9px;padding:3px 10px}
+@media(max-width:760px){
+ #expr{top:auto;left:8px;right:8px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 92px);width:auto;max-height:43dvh}
+ body.expr-open #info{display:none}
+}
 @media(prefers-reduced-motion:reduce){.dot,#loader img{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script>
 </head><body>
 <canvas id="c" aria-label="Kantor virtual 3D Emilia"></canvas>
 <div id="loader"><div><img src="emilia.png" alt=""><p>EMILIA HQ</p></div></div>
-<header class="hud glass" id="brand"><img src="emilia.png" alt="Emilia"><div><h1>EMILIA HQ</h1><p><span class="dot"></span><span id="clock">--:-- WIB</span> · kantor virtual, lagi kerja</p></div></header>
+<header class="hud glass" id="brand"><img src="emilia.png" alt="Emilia"><div><h1>EMILIA HQ</h1><p><span class="dot"></span><span id="clock">--:-- WIB</span> · kantor virtual · klik Ekspresi buat main wajahku</p></div></header>
 <aside class="hud glass" id="feed"><h2>ZONA KERJA EMILIA</h2><ul id="feedList"></ul></aside>
 <section class="hud glass" id="info"><span class="tag" id="infoTag">KANTOR</span><h3 id="infoTitle">Halo beb, ini kantorku</h3><p id="infoBody">Klik meja atau orangnya. Emilia keliling sendiri ke tiap zona: SKO, VClaim, studio, sosial, WhatsApp, sampai server.</p></section>
 <div class="hud glass" id="hint">drag = putar · scroll/pinch = zoom · klik zona = detail</div>
+<aside class="hud glass" id="expr" aria-label="Panel ekspresi Emilia">
+<button id="exprClose" aria-label="Tutup panel ekspresi">×</button>
+<h2>EKSPRESI EMILIA</h2><p class="sub">Mode Live2D versi 3D: atur wajah Emilia langsung, atau nyalakan kamera biar dia ngikutin ekspresimu. Video diproses lokal di browser, tidak dikirim ke server.</p>
+<h3>PRESET</h3><div class="presets" id="presets">
+<button data-preset="netral">Netral</button><button data-preset="senyum">Senyum</button><button data-preset="gemas">Gemas</button>
+<button data-preset="kaget">Kaget</button><button data-preset="ngantuk">Ngantuk</button><button data-preset="fokus">Fokus</button></div>
+<h3>WAJAH</h3><div id="sliders"></div>
+<div class="row"><button id="blinkBtn" class="on">Kedip otomatis</button><button id="waveBtn">Lambai</button></div>
+<h3>OUTFIT</h3><div class="swatches" id="outfitSw"></div>
+<h3>RAMBUT</h3><div class="swatches" id="hairSw"></div>
+<h3>KAMERA TRACKING</h3>
+<div class="row"><button id="camBtn">Nyalakan kamera</button></div>
+<video id="camVideo" autoplay playsinline muted></video>
+<p id="camStatus">Opsional. Browser akan minta izin kamera; matikan kapan saja, trek kamera langsung berhenti.</p>
+</aside>
 <nav class="hud" id="bar">
 <button data-cam="home" class="on">Kantor</button><button data-cam="sko">Meja SKO</button><button data-cam="studio">Studio</button><button data-cam="server">Server</button>
-<button id="followBtn">Ikuti Emilia</button><button id="nightBtn">Mode Siang</button><button id="pauseBtn">Jeda</button>
+<button id="followBtn">Ikuti Emilia</button><button id="exprBtn" aria-expanded="false">Ekspresi</button><button id="nightBtn">Mode Siang</button><button id="pauseBtn">Jeda</button>
 </nav>
 <script type="module">
 import * as THREE from 'three';
@@ -175,37 +210,58 @@ function desk(x,z,ry,title,lines,accent,info){const g=new THREE.Group();g.positi
   cyl(.07,.07,.6,0x232a42,0,.33,0),cyl(.44,.5,.08,0x232a42,0,.05,0));g.add(chair);
  g.traverse(o=>{o.userData.info=info;if(o.isMesh)clickables.push(o)});office.add(g);return g}
 
-function person(x,z,ry,o={}){const{skin=0xf3cda8,hair=0x17130f,top=0x7a4a63,bottom=0x2c3550,long=false,dress=false,name='',status='',info=null}=o;
+function person(x,z,ry,o={}){const{skin=0xf3cda8,hair=0x17130f,top=0x7a4a63,bottom=0x2c3550,long=false,dress=false,name='',status='',info=null,unique=false}=o;
+ const hairMat=unique?new THREE.MeshStandardMaterial({color:hair,roughness:.62}):null;
+ const topMat=unique?new THREE.MeshStandardMaterial({color:top,roughness:.65}):null;
+ const hairMeshes=[],topMeshes=[];
+ const paint=(mesh,kind)=>{if(unique){mesh.material=kind==='hair'?hairMat:topMat;(kind==='hair'?hairMeshes:topMeshes).push(mesh)}return mesh};
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
- if(dress){const skirt=cyl(.34,.62,1.05,top,0,.95,0,26);g.add(skirt);
+ if(dress){const skirt=paint(cyl(.34,.62,1.05,top,0,.95,0,26),'top');g.add(skirt);
   g.add(cyl(.64,.66,.09,0xf7ead2,0,.46,0,26))}
  else g.add(box(.6,.44,.42,bottom,0,.84,0));
- const torso=capsule(.33,.42,top,0,1.5,0);torso.scale.z=.8;g.add(torso);
+ const torso=paint(capsule(.33,.42,top,0,1.5,0),'top');torso.scale.z=.8;g.add(torso);
  if(dress)g.add(cyl(.36,.38,.14,0x17130f,0,1.28,0,24));
  const headG=new THREE.Group();headG.position.set(0,2.2,0);g.add(headG);
  headG.add(sph(.335,skin,0,0,0));
- const hairTop=sph(.36,hair,0,.1,.07);hairTop.scale.set(1.02,.94,1.02);headG.add(hairTop);
+ const hairTop=paint(sph(.36,hair,0,.1,.07),'hair');hairTop.scale.set(1.02,.94,1.02);headG.add(hairTop);
  const face=sph(.315,skin,0,-.05,-.11);headG.add(face);
- const fringe=sph(.3,hair,0,.17,-.14);fringe.scale.set(1.05,.55,.7);headG.add(fringe);
- if(long){const back=box(.6,1.25,.17,hair,0,-.55,.31);headG.add(back);
-  [-1,1].forEach(s=>{const strand=capsule(.085,.72,hair,s*.33,-.42,-.05);headG.add(strand)});
+ const fringe=paint(sph(.3,hair,0,.17,-.14),'hair');fringe.scale.set(1.05,.55,.7);headG.add(fringe);
+ if(long){const back=paint(box(.6,1.25,.17,hair,0,-.55,.31),'hair');headG.add(back);
+  [-1,1].forEach(s=>{const strand=paint(capsule(.085,.72,hair,s*.33,-.42,-.05),'hair');headG.add(strand)});
   const bow=new THREE.Group();bow.position.set(.24,.34,-.05);bow.rotation.z=.4;
   [-1,1].forEach(s=>{const wing=sph(.11,0xc93b4a,s*.11,0,0);wing.scale.set(1.25,.65,.5);bow.add(wing)});
   bow.add(sph(.055,0xe8c87a,0,0,-.03));headG.add(bow)}
- [-1,1].forEach(s=>{headG.add(sph(.037,0x1a1210,s*.115,.0,-.405));
-  const blush=sph(.055,0xf2a0a0,s*.2,-.11,-.36);blush.scale.set(1,.6,.35);headG.add(blush)});
+ const eyes=[],brows=[],blushes=[];
+ [-1,1].forEach(s=>{const eye=new THREE.Group();eye.position.set(s*.115,.005,-.405);
+  const iris=sph(.045,0x2a1608,0,0,0);iris.scale.set(.82,1.25,.45);eye.add(iris);
+  const pupil=sph(.021,0x090505,0,.004,-.017);pupil.scale.set(1,1.35,.5);eye.add(pupil);
+  const glint=sph(.012,0xffffff,.014,.024,-.032);glint.material=new THREE.MeshBasicMaterial({color:0xffffff});eye.add(glint);
+  const lid=box(.105,.018,.02,skin,0,.052,-.012);lid.castShadow=false;eye.add(lid);
+  headG.add(eye);eyes.push(eye);
+  const brow=capsule(.013,.075,hair,s*.118,.115,-.398);paint(brow,'hair');
+  brow.rotation.z=Math.PI/2+s*.08;brow.castShadow=false;headG.add(brow);brows.push(brow);
+  const blush=sph(.055,0xf2a0a0,s*.2,-.11,-.36);blush.scale.set(1,.6,.35);
+  blush.material=new THREE.MeshStandardMaterial({color:0xf2a0a0,roughness:.7,transparent:true,opacity:.75});
+  headG.add(blush);blushes.push(blush)});
  const smile=new THREE.Mesh(new THREE.TorusGeometry(.075,.016,8,20,Math.PI),M(0xb85c5c,.5));
- smile.position.set(0,-.13,-.4);smile.rotation.z=Math.PI;smile.rotation.y=Math.PI;headG.add(smile);
+ smile.position.set(0,-.115,-.405);smile.rotation.z=Math.PI;smile.rotation.y=Math.PI;headG.add(smile);
+ const mouthOpen=new THREE.Group();mouthOpen.position.set(0,-.165,-.405);
+ const cavity=sph(.052,0x6e2430,0,0,0);cavity.scale.set(.85,1.15,.35);mouthOpen.add(cavity);
+ const tongue=sph(.032,0xe77f8e,0,-.028,-.012);tongue.scale.set(1,.55,.35);mouthOpen.add(tongue);
+ mouthOpen.visible=false;headG.add(mouthOpen);
+ const pucker=new THREE.Mesh(new THREE.TorusGeometry(.032,.018,10,22),M(0xc65f6d,.45));
+ pucker.position.set(0,-.155,-.43);pucker.visible=false;headG.add(pucker);
  const arms=[],legs=[];
  [-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*.4,1.78,0);
-  a.add(capsule(.105,.4,top,0,-.27,0));a.add(sph(.105,skin,0,-.62,0));
+  a.add(paint(capsule(.105,.4,top,0,-.27,0),'top'));a.add(sph(.105,skin,0,-.62,0));
   a.rotation.x=-.95;a.rotation.z=s*.16;g.add(a);arms.push(a)});
  [-1,1].forEach(s=>{const l=new THREE.Group();l.position.set(s*.19,.78,0);
   l.add(capsule(.12,.5,dress?skin:bottom,0,-.34,0));
   l.add(box(.23,.11,.4,0xf5f0e6,0,-.72,-.1));l.rotation.x=.55;g.add(l);legs.push(l)});
  let label=null;
  if(name){label=labelSprite(name,status,.88);label.position.set(0,3.02,0);g.add(label)}
- g.userData={arms,legs,head:headG,label,phase:Math.random()*9,info,walking:false};
+ g.userData={arms,legs,head:headG,label,phase:Math.random()*9,info,walking:false,
+  face:{eyes,brows,blushes,smile,mouthOpen,pucker},hairMat,topMat,hairMeshes,topMeshes};
  g.traverse(o=>{if(info){o.userData.info=info;if(o.isMesh)clickables.push(o)}});
  office.add(g);agents.push(g);return g}
 
@@ -229,7 +285,7 @@ person(-3.75,-4.42,Math.PI,{top:0x31556e,hair:0x3a2a1c,name:'Helper',status:'jag
 person(.85,-4.42,Math.PI,{top:0xb45309,hair:0x241a12,name:'Brol',status:'render video',info:INFO.studio});
 person(5.45,-4.42,Math.PI,{top:0x5b4a8a,hair:0x111827,name:'Filo',status:'jadwal Threads',info:INFO.social});
 person(-6.42,-.95,-Math.PI/2,{top:0x2f6e4f,hair:0x2a1c10,long:true,name:'Luna',status:'cek WA Gateway',info:INFO.wa});
-const emilia=person(-7.95,-4.42,Math.PI,{top:0xc93b4a,hair:0x14100d,long:true,dress:true,name:'Emilia',status:'lagi kerja',info:INFO.sko});
+const emilia=person(-7.95,-4.42,Math.PI,{top:0xc93b4a,hair:0x14100d,long:true,dress:true,name:'Emilia',status:'lagi kerja',info:INFO.sko,unique:true});
 emilia.userData.walking=!reduced;
 
 // meja rapat, sofa, tanaman, rak server, papan
@@ -324,6 +380,159 @@ const route=[[-7.95,-4.42,Math.PI,'sko'],[-3.75,-3.2,Math.PI,'vclaim'],[.85,-4.4
 let leg=0,legT=0,waitT=2.2;const walkFrom=new THREE.Vector3(-7.95,0,-4.42);
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 
+
+// ===== Ekspresi Emilia (Live2D-style rig di karakter 3D) =====
+const expr={eye:1,lookX:0,lookY:0,brow:0,mouthOpen:0,smile:.55,pucker:0,tilt:0,turn:0,blush:.45};
+const exprTarget={...expr};
+let blinkAuto=!reduced,blinkPhase=0,nextBlink=2.4,waveT=0,exprMode=false,exprPrevPos=null;
+const SLIDERS=[
+ ['eye','Mata buka',0,1.25],['lookX','Pandang ↔',-1,1],['lookY','Pandang ↕',-1,1],
+ ['brow','Alis',-1,1],['smile','Senyum',0,1],['mouthOpen','Mulut buka',0,1],
+ ['pucker','Monyong',0,1],['tilt','Kepala miring',-1,1],['turn','Kepala noleh',-1,1],
+ ['blush','Blush',0,1]];
+const sliderEls={};
+const slidersBox=document.getElementById('sliders');
+SLIDERS.forEach(([key,label,min,max])=>{
+ const row=document.createElement('label');row.className='ctl';
+ row.innerHTML=`<span>${label}</span><input type="range" min="${min}" max="${max}" step="0.01" value="${expr[key]}" aria-label="${label}"><output></output>`;
+ const input=row.querySelector('input'),out=row.querySelector('output');
+ sliderEls[key]={input,out};
+ input.addEventListener('input',()=>{exprTarget[key]=parseFloat(input.value);syncOut(key)});
+ slidersBox.appendChild(row);syncOut(key);
+});
+function syncOut(key){const{input,out}=sliderEls[key];out.textContent=Math.round(parseFloat(input.value)*100)}
+function setExpr(patch){Object.assign(exprTarget,patch);
+ for(const k in patch){if(sliderEls[k]){sliderEls[k].input.value=patch[k];syncOut(k)}}}
+const PRESETS={
+ netral:{eye:1,lookX:0,lookY:0,brow:0,smile:.45,mouthOpen:0,pucker:0,tilt:0,turn:0,blush:.4},
+ senyum:{eye:.82,lookX:0,lookY:.08,brow:.35,smile:1,mouthOpen:.18,pucker:0,tilt:.28,turn:0,blush:.75},
+ gemas:{eye:.55,lookX:.25,lookY:.2,brow:.55,smile:.25,mouthOpen:0,pucker:1,tilt:-.5,turn:.3,blush:1},
+ kaget:{eye:1.25,lookX:0,lookY:.35,brow:1,smile:0,mouthOpen:.85,pucker:0,tilt:0,turn:0,blush:.25},
+ ngantuk:{eye:.14,lookX:0,lookY:-.35,brow:-.25,smile:.2,mouthOpen:.3,pucker:0,tilt:.42,turn:-.2,blush:.35},
+ fokus:{eye:.78,lookX:.45,lookY:-.2,brow:-.75,smile:.08,mouthOpen:0,pucker:.25,tilt:-.14,turn:.45,blush:.2}};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-preset]').forEach(x=>x.classList.remove('on'));
+ b.classList.add('on');setExpr(PRESETS[b.dataset.preset])});
+const OUTFITS=[['Merah',0xc93b4a],['Pink',0xe77fa2],['Ungu',0x7c5cbf],['Tosca',0x1f8a80],['Navy',0x2c4a7c],['Emas',0xd9a441],['Hitam',0x23232b]];
+const HAIRS=[['Hitam',0x14100d],['Cokelat',0x4a2c17],['Pirang',0xe3c078],['Pink',0xe58bb1],['Biru',0x3a6fd8],['Ungu',0x7c5cbf],['Silver',0xd7dbe2]];
+function swatches(el,items,apply){items.forEach(([name,color],i)=>{
+ const b=document.createElement('button');b.className='sw'+(i===0?' on':'');b.title=name;b.setAttribute('aria-label',name);
+ b.style.background='#'+color.toString(16).padStart(6,'0');
+ b.onclick=()=>{el.querySelectorAll('.sw').forEach(x=>x.classList.remove('on'));b.classList.add('on');apply(color)};
+ el.appendChild(b)})}
+swatches(document.getElementById('outfitSw'),OUTFITS,c=>emilia.userData.topMat.color.set(c));
+swatches(document.getElementById('hairSw'),HAIRS,c=>emilia.userData.hairMat.color.set(c));
+document.getElementById('blinkBtn').onclick=e=>{blinkAuto=!blinkAuto;e.target.classList.toggle('on',blinkAuto)};
+document.getElementById('waveBtn').onclick=()=>{waveT=2.2;setExpr(PRESETS.senyum)};
+const exprPanel=document.getElementById('expr'),exprBtn=document.getElementById('exprBtn');
+function setExprMode(open){exprMode=open;exprPanel.classList.toggle('open',open);
+ document.body.classList.toggle('expr-open',open);
+ exprBtn.classList.toggle('on',open);exprBtn.setAttribute('aria-expanded',open);
+ document.getElementById('feed').style.display=open?'none':'';
+ if(open){follow=false;document.getElementById('followBtn').classList.remove('on');
+  // Emilia pindah ke karpet terbuka, menghadap kamera buat main ekspresi
+  exprPrevPos=emilia.position.clone();
+  emilia.position.set(-.6,0,2.9);emilia.rotation.y=Math.PI;waitT=999;
+  if(emilia.userData.label)emilia.userData.label.visible=false;
+  const mob=innerWidth<760,dist=mob?8.6:5.4;
+  flyTo(new THREE.Vector3(-.6,mob?2.5:2.1,2.9+dist),new THREE.Vector3(-.6,mob?1.05:1.8,2.9),1.3);
+  showInfo({tag:'EKSPRESI',t:'Halo beb, atur wajahku',b:'Geser slider, coba preset, ganti outfit/rambut, atau nyalakan kamera biar aku ngikutin ekspresimu.'});
+ }else{waitT=1.2;stopCamera();
+  if(exprPrevPos)emilia.position.copy(exprPrevPos);
+  if(emilia.userData.label)emilia.userData.label.visible=true;
+  setCam('home')}}
+exprBtn.onclick=()=>setExprMode(!exprMode);
+document.getElementById('exprClose').onclick=()=>setExprMode(false);
+
+// Kamera tracking wajah (MediaPipe FaceLandmarker, 100% lokal)
+let camStream=null,landmarker=null,camRunning=false,lastVideoTime=-1;
+const camBtn=document.getElementById('camBtn'),camVideo=document.getElementById('camVideo'),
+ camStatus=document.getElementById('camStatus');
+function stopCamera(){camRunning=false;
+ if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+ camVideo.srcObject=null;camVideo.style.display='none';camBtn.textContent='Nyalakan kamera'}
+async function startCamera(){
+ camBtn.disabled=true;camStatus.textContent='Minta izin kamera…';
+ try{
+  camStream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+  camVideo.srcObject=camStream;camVideo.style.display='block';await camVideo.play();
+  camStatus.textContent='Memuat model wajah lokal…';
+  if(!landmarker){
+   const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+   const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+   landmarker=await vision.FaceLandmarker.createFromOptions(files,{
+    baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},
+    runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+  }
+  camRunning=true;camBtn.textContent='Matikan kamera';
+  camStatus.textContent='Tracking aktif, diproses lokal. Senyum, kedip, monyong, miringkan kepala — Emilia ngikutin.';
+  trackLoop();
+ }catch(err){stopCamera();
+  camStatus.textContent='Kamera/model tidak bisa jalan di browser ini ('+(err?.name||'error')+'). Slider dan preset tetap bisa dipakai.'}
+ camBtn.disabled=false;
+}
+camBtn.onclick=()=>camRunning?stopCamera():startCamera();
+function trackLoop(){if(!camRunning)return;
+ if(camVideo.currentTime!==lastVideoTime&&camVideo.readyState>=2){
+  lastVideoTime=camVideo.currentTime;
+  try{const res=landmarker.detectForVideo(camVideo,performance.now());
+   const shapes=res.faceBlendshapes?.[0]?.categories;
+   if(shapes){const get=n=>shapes.find(c=>c.categoryName===n)?.score||0;
+    const blink=(get('eyeBlinkLeft')+get('eyeBlinkRight'))/2;
+    setExpr({
+     eye:Math.max(.05,1-blink*1.15),
+     lookX:THREE.MathUtils.clamp((get('eyeLookOutLeft')+get('eyeLookInRight')-get('eyeLookInLeft')-get('eyeLookOutRight'))*1.6,-1,1),
+     lookY:THREE.MathUtils.clamp(((get('eyeLookUpLeft')+get('eyeLookUpRight'))-(get('eyeLookDownLeft')+get('eyeLookDownRight')))*1.4,-1,1),
+     brow:THREE.MathUtils.clamp(get('browInnerUp')*1.4-(get('browDownLeft')+get('browDownRight'))*.8,-1,1),
+     smile:Math.min(1,(get('mouthSmileLeft')+get('mouthSmileRight'))*1.15),
+     mouthOpen:Math.min(1,get('jawOpen')*1.5),
+     pucker:Math.min(1,get('mouthPucker')*1.6),
+     blush:.45+Math.min(.5,(get('mouthSmileLeft')+get('mouthSmileRight'))*.35)});
+   }
+   const m=res.facialTransformationMatrixes?.[0]?.data;
+   if(m){const yaw=Math.atan2(m[8],m[10]),pitch=Math.asin(THREE.MathUtils.clamp(-m[9],-1,1)),
+     roll=Math.atan2(m[1],m[5]);
+    setExpr({turn:THREE.MathUtils.clamp(-yaw*1.5,-1,1),
+     tilt:THREE.MathUtils.clamp(roll*1.6,-1,1),
+     lookY:THREE.MathUtils.clamp(exprTarget.lookY+pitch*.7,-1,1)})}
+  }catch(e){/* frame dilewati */}
+ }
+ requestAnimationFrame(trackLoop)}
+
+function applyExpression(dt,t){
+ for(const k in expr)expr[k]+=(exprTarget[k]-expr[k])*Math.min(1,dt*10);
+ // kedip otomatis
+ let blinkScale=1;
+ if(blinkAuto&&!camRunning){nextBlink-=dt;
+  if(nextBlink<=0){blinkPhase=.22;nextBlink=1.8+Math.random()*3.2}
+  if(blinkPhase>0){blinkPhase-=dt;blinkScale=Math.max(.06,Math.abs(blinkPhase-.11)/.11)}}
+ const f=emilia.userData.face;
+ f.eyes.forEach((eye,i)=>{const s=i===0?-1:1;
+  eye.scale.y=Math.max(.05,expr.eye)*blinkScale;
+  eye.position.x=s*.115+expr.lookX*.028;
+  eye.position.y=.005+expr.lookY*.026});
+ f.brows.forEach((brow,i)=>{const s=i===0?-1:1;
+  brow.position.y=.115+expr.brow*.035;
+  brow.rotation.z=Math.PI/2+s*(.08-expr.brow*.28)});
+ const puckerK=expr.pucker;
+ f.smile.visible=puckerK<.55&&expr.mouthOpen<.55;
+ f.smile.scale.set(.55+expr.smile*.75,.45+expr.smile*.8,1);
+ f.smile.position.y=-.1-expr.smile*.022;
+ f.mouthOpen.visible=expr.mouthOpen>=.12&&puckerK<.6;
+ f.mouthOpen.scale.set(.7+expr.mouthOpen*.45,.35+expr.mouthOpen*1.15,1);
+ f.pucker.visible=puckerK>=.18;
+ f.pucker.scale.setScalar(.55+puckerK*.75);
+ f.blushes.forEach(b=>{b.material.opacity=.18+expr.blush*.72;
+  const sc=.75+expr.blush*.55;b.scale.set(sc,sc*.6,.35)});
+ const head=emilia.userData.head;
+ head.rotation.z=expr.tilt*.38;
+ if(!emilia.userData.walking)head.rotation.y=0;
+ head.rotation.y+=expr.turn*.62+(exprMode?0:0);
+ head.rotation.x=-expr.lookY*.1;
+ if(waveT>0){waveT-=dt;const u=emilia.userData;
+  u.arms[1].rotation.z=-2.55+Math.sin(t*11)*.4;u.arms[1].rotation.x=-.25}
+}
+
 const clockT=new THREE.Clock();let screenT=0,blink=true,slowFrames=0,qualityDropped=false;
 function animate(){requestAnimationFrame(animate);
  const dt=Math.min(clockT.getDelta(),.05),t=clockT.elapsedTime;
@@ -364,6 +573,7 @@ function animate(){requestAnimationFrame(animate);
     u.head.rotation.y=Math.sin(t*1.3)*.12;
     if(legT>=1){waitT=3.4;emilia.rotation.y=target[2];showInfo(INFO[target[3]])}}
   }else{u.arms[0].rotation.x=-.95+Math.sin(t*9)*.16;u.arms[1].rotation.x=-.95+Math.cos(t*8.4)*.16}
+  applyExpression(dt,t);
   leds.forEach((l,i)=>l.visible=Math.sin(t*4.2+i*1.7)>-.4);
   sign.position.y=6.7+Math.sin(t*1.15)*.045;
   pendants.forEach((p,i)=>p.rotation.z=Math.sin(t*.9+i*2.1)*.022);
@@ -381,5 +591,9 @@ function animate(){requestAnimationFrame(animate);
  controls.update();renderer.render(scene,camera);
  if(!animate.ready){animate.ready=true;const l=document.getElementById('loader');
   l.style.opacity='0';setTimeout(()=>l.remove(),550)}}
+// deep-link: ?expr=gemas membuka mode ekspresi dengan preset itu
+const q=new URLSearchParams(location.search);
+if(q.has('expr')){setTimeout(()=>{setExprMode(true);
+ const preset=PRESETS[q.get('expr')];if(preset)setExpr(preset)},600)}
 animate();
 </script></body></html>
